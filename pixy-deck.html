@@ -1,0 +1,1927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pixy — Not Just Worn. Remembered.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,900;1,400;1,500;1,700;1,900&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* ============ TOKENS ============ */
+  :root{
+    --crimson:#C0295C;
+    --crimson-deep:#8E1B43;
+    --forest:#1E5C3A;
+    --forest-deep:#0F3A22;
+    --forest-text:#1A3A2A;
+    --gold:#D4A017;
+    --gold-soft:#E8C264;
+    --terracotta:#C8632A;
+    --cream:#F5F0E8;
+    --cream-deep:#EAE2D2;
+    --ink:#1A1410;
+    --ease: cubic-bezier(.22,.61,.36,1);
+    --ease-out: cubic-bezier(.16,1,.3,1);
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html, body{height:100%; background:var(--cream); color:var(--forest-text); overflow:hidden;}
+  body{
+    font-family: 'DM Sans', system-ui, sans-serif;
+    font-weight:400;
+    letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  ::selection{background:var(--crimson); color:var(--cream);}
+
+  /* ============ DECK ============ */
+  .deck{
+    height:100vh; width:100vw;
+    overflow-y:auto; overflow-x:hidden;
+    scroll-snap-type:y mandatory;
+    scroll-behavior:smooth;
+    scrollbar-width:none;
+  }
+  .deck::-webkit-scrollbar{display:none;}
+  .slide{
+    height:100vh; width:100vw;
+    scroll-snap-align:start; scroll-snap-stop:always;
+    display:grid; grid-template-columns: 1fr 1fr;
+    position:relative; overflow:hidden;
+  }
+
+  /* ============ CHROME ============ */
+  .top-bar{
+    position:fixed; top:0; left:0; right:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 20px 40px;
+    pointer-events:none;
+    mix-blend-mode:difference;
+    color:#fff;
+  }
+  .wordmark img{
+    height:76px; width:auto;
+    filter: brightness(0) invert(1);
+    opacity:.98;
+    transition: transform .6s var(--ease-out);
+  }
+  .wordmark:hover img{transform: scale(1.05);}
+  .counter{
+    font-family:'DM Sans', sans-serif;
+    font-weight:500;
+    font-size:13px;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    display:flex; gap:14px; align-items:baseline;
+  }
+  .counter .now{font-size:20px; font-weight:600;}
+  .counter .total{opacity:.55;}
+
+  .progress{
+    position:fixed; top:0; left:0; right:0; height:2px; z-index:60;
+    background: rgba(0,0,0,.06);
+  }
+  .progress-fill{
+    height:100%;
+    background: linear-gradient(90deg, var(--crimson), var(--gold));
+    width:0%;
+    transition: width .5s var(--ease-out);
+  }
+
+  .nav-controls{
+    position:fixed; left:0; right:0; bottom:20px; z-index:50;
+    display:flex; justify-content:center; align-items:center; gap:14px;
+    pointer-events:none;
+  }
+  .dots{
+    display:flex; gap:10px; pointer-events:auto;
+    background: rgba(255,255,255,.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding:10px 16px;
+    border-radius:99px;
+    border:1px solid rgba(26,58,42,.08);
+    box-shadow: 0 10px 40px -10px rgba(26,20,16,.18);
+  }
+  .dot-btn{
+    width:8px; height:8px; border-radius:50%;
+    background: rgba(26,58,42,.22); border:none; cursor:pointer;
+    transition: all .35s var(--ease-out); padding:0;
+  }
+  .dot-btn:hover{background: var(--crimson); transform:scale(1.4);}
+  .dot-btn.active{
+    width:28px; border-radius:99px;
+    background: linear-gradient(90deg, var(--crimson), var(--gold));
+  }
+  .nav-arrow{
+    pointer-events:auto;
+    background: rgba(255,255,255,.65);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border:1px solid rgba(26,58,42,.08);
+    width:42px; height:42px; border-radius:50%;
+    display:grid; place-items:center; cursor:pointer;
+    color:var(--forest-text);
+    transition: all .25s var(--ease-out);
+    box-shadow: 0 10px 40px -10px rgba(26,20,16,.18);
+  }
+  .nav-arrow:hover{
+    background: var(--crimson); color:#fff; transform:translateY(-2px);
+  }
+  .nav-arrow:disabled{opacity:.35; cursor:not-allowed;}
+  .nav-arrow svg{width:18px; height:18px;}
+  .hint{
+    position:fixed; bottom:78px; left:50%; transform:translateX(-50%);
+    font-size:11px; letter-spacing:.32em; text-transform:uppercase;
+    color:var(--forest-text); opacity:.55;
+    z-index:50; pointer-events:none;
+    transition: opacity .8s var(--ease-out);
+  }
+  .hint.hidden{opacity:0;}
+
+  /* ============ PRIMITIVES ============ */
+  .panel{
+    position:relative;
+    padding: 70px 56px;
+    display:flex; flex-direction:column; justify-content:center;
+    overflow:hidden;
+  }
+  .panel.image-panel{padding:0;}
+  .img-wrap{position:absolute; inset:0; overflow:hidden;}
+  .img-wrap img{
+    position:absolute; inset:0;
+    width:100%; height:100%; object-fit:cover;
+    transform: scale(1.08);
+    transition: transform 1.4s var(--ease-out);
+    will-change: transform;
+  }
+  .slide.is-active .img-wrap img{transform: scale(1);}
+  .img-vignette::after{
+    content:''; position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(0,0,0,.18), rgba(0,0,0,.05) 40%, rgba(0,0,0,.25));
+    pointer-events:none;
+  }
+
+  .title{
+    font-family:'Playfair Display', serif;
+    font-weight:700;
+    font-size: clamp(36px, 4.2vw, 68px);
+    line-height: 1.04;
+    letter-spacing: -.012em;
+    color: var(--forest-text);
+    margin-bottom: 18px;
+  }
+  .title em{font-style:italic; color:var(--crimson); font-weight:500;}
+
+  .gold-rule{
+    width:60px; height:1.5px; background: var(--gold);
+    margin-bottom: 26px;
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform 1s var(--ease-out);
+    transition-delay: var(--delay, 0ms);
+  }
+  .slide.is-active .gold-rule{transform: scaleX(1);}
+
+  .subtitle{
+    font-family:'DM Sans', sans-serif;
+    font-style:italic; font-weight:400;
+    font-size: clamp(17px, 1.4vw, 22px);
+    color: var(--forest-text);
+    opacity:.78;
+    margin-bottom: 30px;
+    line-height: 1.4;
+    max-width: 38ch;
+  }
+
+  /* Reveal */
+  .reveal{
+    opacity:0; transform: translateY(24px);
+    transition: opacity .9s var(--ease-out), transform 1s var(--ease-out);
+    transition-delay: var(--delay, 0ms);
+  }
+  .slide.is-active .reveal{opacity:1; transform:translateY(0);}
+
+  /* Gold dust ambient */
+  .dust{position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:2;}
+  .dust span{
+    position:absolute;
+    width:3px; height:3px; border-radius:50%;
+    background: var(--gold-soft); opacity:0;
+    box-shadow: 0 0 8px rgba(232,194,100,.6);
+    animation: dustFloat var(--d, 16s) linear infinite;
+    animation-delay: var(--ad, 0s);
+  }
+  .dust span:nth-child(odd){width:2px; height:2px; opacity:.7;}
+  .dust span:nth-child(3n){width:4px; height:4px;}
+  @keyframes dustFloat{
+    0%{transform: translate3d(0, 100vh, 0) scale(.5); opacity:0;}
+    8%{opacity:.8;}
+    50%{opacity:.6;}
+    92%{opacity:.5;}
+    100%{transform: translate3d(var(--dx, 30px), -10vh, 0) scale(1.1); opacity:0;}
+  }
+
+  /* ============ SLIDE 1 — MEMORY MONTAGE ============ */
+  #slide-1{background: var(--cream); grid-template-columns: 1.05fr .95fr;}
+  #slide-1 .montage{
+    position:relative;
+    width:100%; height:100%;
+    background:
+      radial-gradient(circle at 35% 30%, rgba(212,160,23,.10), transparent 60%),
+      linear-gradient(135deg, #f8f3e8, #efe2c8);
+    padding: 60px 48px;
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 18px;
+  }
+  .mem-frame{
+    position:relative;
+    overflow:hidden;
+    border: 4px solid var(--cream);
+    box-shadow:
+      0 0 0 1px rgba(26,58,42,.18),
+      0 18px 36px -14px rgba(26,20,16,.35);
+    opacity: 0;
+    transform: translateY(24px) rotate(var(--r, 0deg));
+    transition: opacity 1.1s var(--ease-out), transform 1.1s var(--ease-out);
+    transition-delay: var(--delay, 0ms);
+  }
+  .slide.is-active .mem-frame{opacity:1; transform: translateY(0) rotate(var(--r, 0deg));}
+  .mem-frame img{
+    width:100%; height:100%; object-fit:cover;
+    transition: transform 8s ease-out;
+  }
+  .slide.is-active .mem-frame img{transform: scale(1.06);}
+  /* Numbered chat-bubble overlay — always visible, floats asymmetrically */
+  .mem-bubble{
+    position:absolute;
+    background: rgba(245,240,232,.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(212,160,23,.45);
+    border-radius: 14px;
+    padding: 14px 16px 12px;
+    color: var(--forest-text);
+    font-family: 'DM Sans', sans-serif;
+    font-style: normal;
+    font-weight: 400;
+    font-size: 12.5px;
+    line-height: 1.45;
+    letter-spacing: 0;
+    box-shadow:
+      0 16px 30px -10px rgba(0,0,0,.5),
+      0 0 0 3px rgba(245,240,232,.22);
+    opacity: 0;
+    transform: translateY(8px) rotate(var(--bub-r, 0deg));
+    transition: opacity .8s var(--ease-out), transform .8s var(--ease-out);
+    transition-delay: var(--bubble-delay, 0ms);
+    z-index: 4;
+    max-width: 78%;
+  }
+  .slide.is-active .mem-bubble{
+    opacity: 1;
+    transform: translateY(0) rotate(var(--bub-r, 0deg));
+    animation: bubbleFloat 6s ease-in-out infinite;
+    animation-delay: calc(var(--bubble-delay, 0ms) + 1s);
+  }
+  @keyframes bubbleFloat{
+    0%, 100%{transform: translateY(0) rotate(var(--bub-r, 0deg));}
+    50%{transform: translateY(-5px) rotate(var(--bub-r, 0deg));}
+  }
+  .mem-bubble .tag{
+    position:absolute;
+    top: -14px; left: 14px;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--crimson);
+    color: var(--cream);
+    display:grid; place-items:center;
+    font-family: 'DM Sans', sans-serif;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: .02em;
+    box-shadow: 0 4px 10px rgba(192,41,92,.45), 0 0 0 3px rgba(245,240,232,.85);
+  }
+  .mem-bubble .ref{
+    display:block;
+    font-family:'DM Sans', sans-serif;
+    font-style: normal;
+    font-weight: 600;
+    font-size: 9px;
+    letter-spacing: .28em;
+    text-transform: uppercase;
+    color: var(--crimson);
+    margin-top: 8px;
+    opacity: .85;
+  }
+  /* All bubbles pinned to bottom of their frame so faces stay visible */
+  .mem-frame .mem-bubble{
+    bottom: 16px; left: 16px; right: 16px;
+    max-width: none;
+  }
+  .mem-frame.m1 .mem-bubble{--bub-r: -1.2deg;}
+  .mem-frame.m2 .mem-bubble{--bub-r:  1.2deg;}
+  .mem-frame.m3 .mem-bubble{--bub-r: -1.2deg;}
+  .mem-frame.m4 .mem-bubble{--bub-r:  1.2deg;}
+
+  .mem-frame.m1{--r: -2.5deg;}
+  .mem-frame.m2{--r: 2deg;}
+  .mem-frame.m3{--r: -1.5deg;}
+  .mem-frame.m4{--r: 2.5deg;}
+
+  #slide-1 .panel.text-panel{padding-left: 56px;}
+  #slide-1 .lead-line{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.6vw, 26px);
+    color: var(--crimson);
+    margin-bottom: 14px;
+    letter-spacing:.01em;
+  }
+  #slide-1 .memory-title{
+    font-family:'Playfair Display', serif;
+    font-weight: 700;
+    font-size: clamp(36px, 3.8vw, 60px);
+    line-height: 1.06;
+    color: var(--forest-text);
+    margin-bottom: 22px;
+    letter-spacing: -.01em;
+    max-width: 20ch;
+  }
+  #slide-1 .grow-up{
+    margin-top: 30px;
+    padding-top: 22px;
+    border-top: 1px solid rgba(26,58,42,.18);
+  }
+  #slide-1 .grow-up .smol{
+    font-family:'DM Sans', sans-serif;
+    font-size: 13px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--crimson);
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  #slide-1 .grow-up .punch{
+    font-family:'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: clamp(28px, 2.6vw, 40px);
+    color: var(--forest-text);
+    line-height: 1.15;
+    letter-spacing:-.01em;
+  }
+  #slide-1 .grow-up .punch em{
+    font-style: italic;
+    color: var(--crimson);
+    font-weight: 500;
+  }
+
+  /* ============ SLIDE 2 — IT EVOLVED ============ */
+  #slide-2{background: var(--cream);}
+  #slide-2 .panel.text-panel{padding-left: 60px;}
+  /* Landscape image, terracotta bands above & below */
+  #slide-2 .image-panel{
+    background:
+      linear-gradient(180deg, #d56d36 0%, var(--terracotta) 50%, #a85020 100%);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #slide-2 .image-panel .img-wrap{
+    position: relative; inset: auto;
+    width: 100%; height: auto;
+  }
+  #slide-2 .image-panel .img-wrap img{
+    position: relative; inset: auto;
+    width: 100%; height: auto;
+    display: block;
+    object-fit: contain;
+    box-shadow: 0 30px 60px -20px rgba(26,20,16,.45);
+  }
+  .beat-list{
+    margin-top: 8px;
+    display:flex; flex-direction:column;
+  }
+  .beat{
+    display:flex; align-items:flex-start; gap:18px;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(26,58,42,.10);
+    cursor:default;
+    transition: padding .35s var(--ease-out);
+  }
+  .beat:hover{padding-left: 8px;}
+  .beat .dot{
+    flex-shrink:0;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    margin-top: 12px;
+    box-shadow: 0 0 0 4px rgba(212,160,23,.18);
+  }
+  .beat .text{
+    font-family:'DM Sans', sans-serif;
+    font-size: clamp(18px, 1.6vw, 24px);
+    line-height: 1.4;
+    color: var(--forest-text);
+  }
+  .beat .text em{color: var(--crimson); font-style:italic; font-weight:500;}
+  .beat .text strong{font-weight: 700;}
+  #slide-2 .closer{
+    margin-top: 28px;
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(22px, 2vw, 30px);
+    line-height: 1.25;
+    color: var(--crimson);
+    font-weight: 500;
+  }
+
+  /* ============ SLIDE 3 — CRAFT REVIVAL / MAP AUTO-CYCLE ============ */
+  #slide-3{
+    background: linear-gradient(135deg, #f8f3e8 0%, #efe2c8 100%);
+    grid-template-columns: 1.1fr .9fr;
+  }
+  #slide-3 .map-panel{
+    display:grid; place-items:center;
+    position:relative; padding: 28px;
+  }
+  .india-map{
+    width: 90%; max-width: 580px;
+    aspect-ratio: 0.95/1;
+    position:relative;
+    padding: 22px;
+    background: rgba(255,255,255,.55);
+    border: 6px solid var(--gold);
+    box-shadow:
+      0 0 0 1px rgba(212,160,23,.4) inset,
+      0 0 0 12px rgba(212,160,23,.10),
+      0 30px 60px -20px rgba(26,58,42,.35);
+    border-radius: 6px;
+    animation: mapBreathe 8s ease-in-out infinite;
+  }
+  .india-map::before, .india-map::after{
+    content:''; position:absolute;
+    width: 12px; height: 12px;
+    background: var(--gold); border-radius:50%;
+    box-shadow: 0 0 0 3px var(--cream);
+  }
+  .india-map::before{top:-6px; left:-6px;}
+  .india-map::after{bottom:-6px; right:-6px;}
+  .india-map-inner{position:relative; width:100%; height:100%;}
+  .india-map img{width:100%; height:100%; object-fit: contain; user-select:none;}
+  @keyframes mapBreathe{0%,100%{transform: scale(1);} 50%{transform: scale(1.012);}}
+
+  .map-spot{
+    position:absolute;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    background: rgba(192,41,92,0);
+    transition: background .25s var(--ease-out);
+    z-index:2;
+  }
+  .map-spot::before{
+    content:''; position:absolute; inset:0;
+    border-radius:50%;
+    box-shadow: 0 0 0 0 rgba(192,41,92,.55);
+  }
+  .map-spot.active::before, .map-spot:hover::before{
+    animation: spotPulse 1.6s ease-out infinite;
+  }
+  @keyframes spotPulse{
+    0%{box-shadow: 0 0 0 0 rgba(192,41,92,.6);}
+    70%{box-shadow: 0 0 0 18px rgba(192,41,92,0);}
+    100%{box-shadow: 0 0 0 0 rgba(192,41,92,0);}
+  }
+  .map-spot .tooltip{
+    position:absolute;
+    bottom: calc(100% + 8px); left: 50%;
+    transform: translateX(-50%) translateY(8px);
+    background: var(--forest-deep); color: var(--cream);
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase; font-weight: 600;
+    padding: 7px 12px; border-radius: 4px; white-space: nowrap;
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s var(--ease-out), transform .3s var(--ease-out);
+    box-shadow: 0 10px 24px -8px rgba(0,0,0,.4);
+  }
+  .map-spot .tooltip::after{
+    content:''; position:absolute; top:100%; left:50%; transform: translateX(-50%);
+    border: 5px solid transparent; border-top-color: var(--forest-deep);
+  }
+  .map-spot:hover .tooltip, .map-spot.active .tooltip{
+    opacity:1; transform: translateX(-50%) translateY(0);
+  }
+  .map-spot:hover{background: rgba(192,41,92,.14);}
+
+  #slide-3 .panel.text-panel{padding-left: 40px; padding-right: 56px;}
+  #slide-3 .eyebrow{
+    font-family:'DM Sans', sans-serif;
+    font-size: clamp(20px, 1.8vw, 28px);
+    letter-spacing: .04em;
+    text-transform: none;
+    color: var(--crimson);
+    font-weight: 700;
+    margin-bottom: 18px;
+    line-height: 1.15;
+  }
+  #slide-3 .craft-grid{
+    margin-top: 18px;
+    display:grid; grid-template-columns: 1fr 1fr;
+    gap: 6px 22px;
+  }
+  .craft{
+    padding: 10px 0;
+    border-top: 1px solid rgba(26,58,42,.14);
+    cursor: pointer;
+    transition: padding .35s var(--ease-out);
+  }
+  .craft:hover, .craft.linked{padding-left: 8px;}
+  .craft .name{
+    font-family:'DM Sans', sans-serif;
+    font-size: 20px;
+    color: var(--forest-text);
+    line-height: 1.1;
+    transition: color .3s var(--ease-out);
+  }
+  .craft .region{
+    font-size: 10px; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--crimson); opacity:.7;
+    margin-top: 4px; font-weight: 500;
+  }
+  .craft:hover .name, .craft.linked .name{color: var(--crimson);}
+  #slide-3 .preserve{
+    margin-top: 26px;
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(18px, 1.6vw, 22px);
+    color: var(--forest-text);
+    line-height: 1.4;
+  }
+  #slide-3 .preserve strong{color: var(--crimson); font-weight: 700; font-style: italic;}
+
+  /* ============ SLIDE 4 — USPs (with saree slideshow) ============ */
+  #slide-4{background: var(--forest); color: var(--cream);}
+  .saree-show{
+    position:absolute; inset:0;
+    overflow:hidden;
+    background: #0a2615;
+  }
+  .saree-show .ss-slide{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 1.2s var(--ease-out), transform 6s ease-out;
+    will-change: opacity, transform;
+  }
+  .saree-show .ss-slide.active{
+    opacity: 1;
+    transform: scale(1);
+  }
+  /* Counter pill bottom-right */
+  .saree-show .ss-counter{
+    position:absolute; bottom: 22px; right: 22px;
+    background: rgba(10,38,21,.65);
+    backdrop-filter: blur(10px);
+    color: var(--gold-soft);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .22em;
+    padding: 8px 14px;
+    border-radius: 99px;
+    border: 1px solid rgba(212,160,23,.4);
+    z-index: 3;
+    pointer-events: none;
+  }
+  .saree-show .ss-counter span:first-child{color: var(--gold);}
+  /* Progress bar across the bottom of the image panel */
+  .saree-show .ss-progress{
+    position:absolute; bottom:0; left:0; right:0;
+    height: 3px;
+    background: rgba(245,240,232,.18);
+    z-index: 3;
+  }
+  .saree-show .ss-progress-fill{
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--gold), var(--crimson));
+    transition: width 1.5s linear;
+  }
+  /* Vignette */
+  .saree-show::after{
+    content:'';
+    position:absolute; inset:0;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.18) 0%, transparent 25%, transparent 70%, rgba(0,0,0,.45) 100%);
+    pointer-events:none;
+    z-index: 2;
+  }
+  #slide-4 .panel.text-panel{padding-left: 60px;}
+  #slide-4 .title{color: var(--cream);}
+  #slide-4 .title em{color: var(--gold-soft);}
+  #slide-4 .subtitle{color: var(--cream); opacity:.78;}
+  #slide-4 .gold-rule{background: var(--gold-soft);}
+  .usp-list{
+    margin-top: 18px;
+    display:flex; flex-direction:column;
+    gap: 14px;
+  }
+  .usp{
+    display:flex; gap: 22px; align-items:flex-start;
+    padding: 18px 22px;
+    background: rgba(245,240,232,.06);
+    border-left: 3px solid var(--gold);
+    border-radius: 4px;
+    cursor: default;
+    transition: all .35s var(--ease-out);
+  }
+  .usp:hover{
+    background: rgba(245,240,232,.12);
+    transform: translateX(6px);
+    border-left-color: var(--gold-soft);
+  }
+  .usp .num{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: 28px;
+    color: var(--gold);
+    flex-shrink: 0;
+    min-width: 40px;
+    line-height: 1;
+  }
+  .usp .label{
+    font-family:'DM Sans', sans-serif;
+    font-size: clamp(18px, 1.5vw, 22px);
+    color: var(--cream);
+    font-weight: 600;
+    margin-bottom: 4px;
+    letter-spacing: -.005em;
+  }
+  .usp .desc{
+    font-family:'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--cream);
+    opacity: .78;
+    line-height: 1.5;
+  }
+  .usp .desc strong{color: var(--gold-soft); font-weight: 600;}
+  #slide-4 .access{
+    margin-top: 26px;
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.8vw, 26px);
+    color: var(--gold-soft);
+    line-height: 1.3;
+    max-width: 32ch;
+  }
+
+  /* ============ SLIDE 5 — HOW YOU FEEL ============ */
+  #slide-5{background: var(--cream);}
+  #slide-5 .panel.text-panel{padding-left: 60px;}
+  /* Slide 5 image is landscape — show whole image, gold bands fill above & below */
+  #slide-5 .image-panel{
+    background:
+      linear-gradient(180deg, #E8C264 0%, var(--gold) 50%, #E8C264 100%);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #slide-5 .image-panel .img-wrap{
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+  }
+  #slide-5 .image-panel .img-wrap img{
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: contain;
+    box-shadow: 0 30px 60px -20px rgba(26,20,16,.45);
+  }
+  .feel-row{
+    margin-top: 12px;
+    display:flex; flex-direction:column; gap:6px;
+    margin-bottom: 22px;
+  }
+  .feel{
+    font-family:'DM Sans', sans-serif;
+    font-size: clamp(26px, 2.6vw, 38px);
+    line-height: 1.15;
+    color: var(--forest-text);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    display:flex; align-items:baseline; gap: 16px;
+  }
+  .feel::before{
+    content: '↑';
+    color: var(--gold); font-weight: 400; font-size: .7em;
+    font-style: normal;
+    transition: transform .35s var(--ease-out);
+  }
+  .feel:hover::before{transform: translateY(-4px);}
+  .feel em{color: var(--crimson); font-style: italic; font-weight: 500;}
+  #slide-5 .power{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.7vw, 25px);
+    color: var(--forest-text);
+    opacity: .8;
+    margin-bottom: 22px;
+    line-height: 1.4;
+  }
+  #slide-5 .belongs{
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 24px;
+  }
+  .id-chip{
+    padding: 10px 18px;
+    border-radius: 99px;
+    background: var(--forest-text); color: var(--cream);
+    font-family:'DM Sans', sans-serif;
+    font-size: 18px; font-weight: 500;
+    transition: all .4s var(--ease-out);
+    cursor: default;
+  }
+  .id-chip:nth-child(2){background: var(--crimson);}
+  .id-chip:nth-child(3){background: var(--gold); color: var(--forest-deep);}
+  .id-chip:hover{transform: translateY(-3px) rotate(-1deg); box-shadow: 0 14px 28px -12px rgba(26,20,16,.3);}
+  #slide-5 .feel-close{
+    margin-top: 18px;
+    font-family:'DM Sans', sans-serif;
+    font-size: clamp(22px, 2vw, 30px);
+    line-height: 1.2;
+    color: var(--crimson);
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+  #slide-5 .feel-close em{color: var(--forest-text); font-style: italic; font-weight: 500;}
+
+  /* ============ SLIDE 6 — FULL-BLEED IMAGE ============ */
+  #slide-6{
+    grid-template-columns: 1fr;
+    background:
+      linear-gradient(180deg, #2A7549 0%, var(--forest) 50%, var(--forest-deep) 100%);
+  }
+  #slide-6 .image-panel{
+    padding: 0;
+    width: 100%; height: 100vh;
+    position: relative;
+  }
+  #slide-6 .image-panel .img-wrap{
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+  }
+  #slide-6 .image-panel .img-wrap img{
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+  }
+  #slide-6 .segments{
+    margin-top: 16px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .segment{
+    display:flex; gap: 18px; align-items:flex-start;
+    padding: 14px 16px;
+    background: rgba(255,255,255,.5);
+    border: 1px solid rgba(26,58,42,.12);
+    border-radius: 6px;
+    cursor: default;
+    transition: all .35s var(--ease-out);
+  }
+  .segment:hover{
+    background: rgba(212,160,23,.10);
+    border-color: var(--gold);
+    transform: translateX(4px);
+  }
+  .segment .num{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    color: var(--crimson);
+    font-size: 18px;
+    flex-shrink: 0;
+    min-width: 24px;
+    padding-top: 2px;
+  }
+  .segment .body{flex: 1;}
+  .segment .label{
+    font-family:'DM Sans', sans-serif;
+    font-size: 18px;
+    color: var(--forest-text);
+    font-weight: 600;
+    line-height: 1.15;
+    margin-bottom: 2px;
+    letter-spacing: -.005em;
+  }
+  .segment .desc{
+    font-family:'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--forest-text);
+    opacity: .72;
+    line-height: 1.45;
+  }
+  #slide-6 .connect-close{
+    margin-top: 22px;
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.6vw, 24px);
+    color: var(--crimson);
+    line-height: 1.3;
+  }
+
+  /* ============ SLIDE 7 — ALREADY TRAVELLING (PHOTO COLLAGE) ============ */
+  #slide-7{
+    background:
+      radial-gradient(ellipse at 50% 50%, var(--crimson-deep), #5a0e2a 75%);
+    color: var(--cream);
+    grid-template-columns: 1.1fr .9fr;
+  }
+  #slide-7 .panel.text-panel{padding-left: 50px; padding-right: 60px; z-index: 5;}
+  #slide-7 .title{color: var(--cream);}
+  #slide-7 .title em{color: var(--gold);}
+  #slide-7 .subtitle{color: var(--cream); opacity:.78;}
+  #slide-7 .image-panel{
+    background:
+      linear-gradient(180deg, #a52050 0%, var(--crimson-deep) 50%, #5a0e2a 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #slide-7 .image-panel .img-wrap{
+    position: relative; inset: auto;
+    width: 100%; height: auto;
+  }
+  #slide-7 .image-panel .img-wrap img{
+    position: relative; inset: auto;
+    width: 100%; height: auto;
+    display: block;
+    object-fit: contain;
+    box-shadow: 0 30px 60px -20px rgba(26,20,16,.55);
+  }
+  #slide-7 .gold-rule{background: var(--gold);}
+  .world-stage{
+    position:relative;
+    display:grid; place-items:center;
+    overflow:hidden;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(212,160,23,.12), transparent 70%);
+  }
+  .world-stage svg{
+    width: 100%; height: 100%;
+    max-width: 900px;
+    max-height: 700px;
+  }
+  /* World map dot pattern animation */
+  .city-pin{
+    animation: cityPulse 2.4s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px rgba(212,160,23,.85));
+  }
+  .city-pin.c2{animation-delay: .3s;}
+  .city-pin.c3{animation-delay: .6s;}
+  .city-pin.c4{animation-delay: .9s;}
+  .city-pin.c5{animation-delay: 1.2s;}
+  @keyframes cityPulse{
+    0%,100%{r: 5; opacity: 1;}
+    50%{r: 8; opacity: .7;}
+  }
+  .india-pin-w{
+    transform-origin: center;
+    animation: indiaPulse 2s ease-in-out infinite;
+    filter: drop-shadow(0 0 10px rgba(192,41,92,.95));
+  }
+  @keyframes indiaPulse{
+    0%,100%{r: 8;}
+    50%{r: 12;}
+  }
+  .india-ring-w{
+    animation: indiaRingW 2s ease-out infinite;
+  }
+  @keyframes indiaRingW{
+    0%{r: 8; opacity:.8;}
+    100%{r: 38; opacity:0;}
+  }
+  /* Animated dashed routes */
+  .ship-route{
+    stroke-dasharray: 5 7;
+    stroke-dashoffset: 0;
+    animation: shipDash 3.5s linear infinite;
+  }
+  .ship-route.r2{animation-delay: .4s;}
+  .ship-route.r3{animation-delay: .8s;}
+  .ship-route.r4{animation-delay: 1.2s;}
+  .ship-route.r5{animation-delay: 1.6s;}
+  @keyframes shipDash{
+    from{stroke-dashoffset: 0;}
+    to{stroke-dashoffset: -120;}
+  }
+
+  .destinations{
+    margin-top: 16px;
+    display:flex; flex-direction:column; gap: 8px;
+  }
+  .dest{
+    display:flex; align-items:center; gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(245,240,232,.14);
+    transition: padding .35s var(--ease-out);
+    cursor: default;
+  }
+  .dest:hover{padding-left: 8px;}
+  .dest .marker{
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--gold);
+    flex-shrink: 0;
+    box-shadow: 0 0 0 3px rgba(212,160,23,.25);
+  }
+  .dest .place{
+    font-family:'DM Sans', sans-serif;
+    font-size: 18px;
+    color: var(--cream);
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .dest .occ{
+    font-family:'DM Sans', sans-serif;
+    font-size: 11px;
+    letter-spacing: .12em;
+    color: var(--gold-soft);
+    opacity: .85;
+    margin-top: 2px;
+  }
+  #slide-7 .same-emotion{
+    margin-top: 22px;
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.7vw, 26px);
+    color: var(--gold);
+    line-height: 1.25;
+  }
+  #slide-7 .same-emotion strong{color: var(--cream); font-weight: 700; font-style: italic;}
+
+  /* ============ SLIDE GIVES — ADVISORS / CREDIBILITY ============ */
+  #slide-gives{
+    grid-template-columns: 1fr;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(212,160,23,.10), transparent 70%),
+      var(--cream);
+  }
+  #slide-gives .panel{
+    padding: 70px 80px;
+    display: flex; flex-direction: column; justify-content: center;
+    max-width: 1240px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .gives-lead{
+    font-family:'DM Sans', sans-serif;
+    font-size: 13px;
+    letter-spacing: .32em;
+    text-transform: uppercase;
+    color: var(--crimson);
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .gives-title{
+    font-family:'Playfair Display', serif;
+    font-size: clamp(44px, 5vw, 80px);
+    font-weight: 700;
+    line-height: 1.02;
+    color: var(--forest-text);
+    margin-bottom: 18px;
+    letter-spacing: -.015em;
+  }
+  .gives-title em{
+    color: var(--crimson);
+    font-style: italic;
+    font-weight: 500;
+  }
+  .gives-title .ellipsis{
+    color: var(--gold);
+    font-weight: 900;
+  }
+  .gives-subtitle{
+    font-family: 'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(17px, 1.4vw, 22px);
+    color: var(--forest-text);
+    opacity: .78;
+    margin-bottom: 28px;
+    max-width: 52ch;
+  }
+  .people-grid{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 56px;
+    margin-top: 4px;
+  }
+  .person{
+    display:flex; align-items:flex-start; gap: 18px;
+    padding: 16px 0;
+    border-top: 1px solid rgba(26,58,42,.16);
+    cursor: default;
+    transition: padding .35s var(--ease-out);
+  }
+  .person:hover{padding-left: 8px;}
+  .person .ord{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 700;
+    letter-spacing: .12em;
+    padding-top: 7px;
+    flex-shrink: 0;
+    min-width: 24px;
+  }
+  .person .body{flex: 1; min-width: 0;}
+  .person .name{
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(19px, 1.6vw, 24px);
+    font-weight: 700;
+    color: var(--forest-text);
+    letter-spacing: -.005em;
+    line-height: 1.18;
+    transition: color .3s var(--ease-out);
+  }
+  .person:hover .name{color: var(--crimson);}
+  .person .role{
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(13px, 1vw, 15px);
+    color: var(--crimson);
+    opacity: .82;
+    margin-top: 4px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  .person .role.empty{opacity: .4; font-style: italic;}
+
+  /* ============ SLIDE 9 — FOLLOW OUR SOCIALS ============ */
+  #slide-9{
+    background:
+      radial-gradient(ellipse at 30% 50%, var(--crimson) 0%, var(--crimson-deep) 70%);
+    color: var(--cream);
+    grid-template-columns: .9fr 1.1fr;
+  }
+  #slide-9 .qr-panel{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding: 60px 40px;
+    position: relative;
+  }
+  .qr-card{
+    background: var(--cream);
+    padding: 22px;
+    border-radius: 18px;
+    box-shadow:
+      0 0 0 8px rgba(212,160,23,.25),
+      0 30px 60px -20px rgba(0,0,0,.45);
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 1/1;
+    display:flex; align-items:center; justify-content:center;
+    transition: transform .5s var(--ease-out);
+  }
+  .qr-card:hover{transform: scale(1.03) rotate(-1deg);}
+  .qr-card img{
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+  .qr-handle{
+    margin-top: 22px;
+    font-family:'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: clamp(15px, 1.3vw, 18px);
+    color: var(--gold-soft);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .qr-scan{
+    margin-top: 8px;
+    font-family:'DM Sans', sans-serif;
+    font-size: 12px;
+    letter-spacing: .28em;
+    text-transform: uppercase;
+    color: var(--cream);
+    opacity: .7;
+    font-weight: 500;
+  }
+  #slide-9 .panel.text-panel{
+    padding-left: 30px; padding-right: 60px;
+    color: var(--cream);
+  }
+  #slide-9 .title{color: var(--cream);}
+  #slide-9 .title em{color: var(--gold);}
+  #slide-9 .subtitle{color: var(--cream); opacity:.85;}
+  #slide-9 .gold-rule{background: var(--gold);}
+  #slide-9 .hashtag{
+    display:inline-block;
+    font-family:'DM Sans', sans-serif;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .product-row{
+    display:flex; flex-wrap: wrap; gap: 8px;
+    margin-top: 18px;
+    margin-bottom: 26px;
+  }
+  .product-chip{
+    padding: 8px 14px;
+    border-radius: 99px;
+    background: rgba(245,240,232,.10);
+    border: 1px solid rgba(212,160,23,.32);
+    font-family:'DM Sans', sans-serif;
+    font-size: 13px;
+    color: var(--cream);
+    font-weight: 500;
+    letter-spacing: .02em;
+    transition: all .3s var(--ease-out);
+    cursor: default;
+  }
+  .product-chip:hover{
+    background: var(--gold);
+    color: var(--crimson-deep);
+    transform: translateY(-2px);
+    border-color: var(--gold);
+  }
+  .product-chip.more{
+    background: transparent;
+    border-color: rgba(212,160,23,.55);
+    color: var(--gold-soft);
+    font-style: italic;
+  }
+  #slide-9 .ig-proof{
+    display:flex; gap: 16px; align-items: stretch;
+    margin-top: 16px;
+    padding: 14px;
+    background: rgba(0,0,0,.25);
+    border: 1px solid rgba(212,160,23,.22);
+    border-radius: 12px;
+    backdrop-filter: blur(6px);
+  }
+  #slide-9 .ig-proof img{
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+  }
+  #slide-9 .ship{
+    margin-top: 22px;
+    display: inline-flex; align-items: center; gap: 12px;
+    padding: 12px 22px;
+    border-radius: 99px;
+    border: 1.5px solid var(--gold);
+    background: transparent;
+    font-family:'DM Sans', sans-serif;
+    font-size: 13px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  #slide-9 .ship .globe{
+    font-size: 18px;
+    animation: shipSpin 8s linear infinite;
+    display:inline-block;
+  }
+  @keyframes shipSpin{from{transform: rotate(0deg);} to{transform: rotate(360deg);}}
+
+  /* ============ SLIDE 8 — FINAL ============ */
+  #slide-8{
+    grid-template-columns: 1fr;
+    background:
+      radial-gradient(ellipse at 50% 50%, rgba(192,41,92,.18), transparent 60%),
+      var(--cream);
+    position:relative;
+  }
+  #slide-8 .panel{
+    padding: 70px 60px;
+    display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;
+    position:relative; z-index: 2;
+  }
+  .finale-art{
+    position:absolute; inset:0; z-index: 1;
+    display:grid; place-items:center;
+    pointer-events:none;
+  }
+  .finale-art svg{width:90%; max-width:1100px; opacity:.7;}
+  .finale-wave{
+    stroke-dasharray: 3000;
+    stroke-dashoffset: 3000;
+    animation: waveDraw 4s var(--ease-out) forwards;
+  }
+  .finale-wave.w2{animation-delay: .3s;}
+  .finale-wave.w3{animation-delay: .6s;}
+  @keyframes waveDraw{to{stroke-dashoffset: 0;}}
+  #slide-8 .lead-final{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(22px, 2vw, 30px);
+    color: var(--forest-text);
+    opacity:.78;
+    margin-bottom: 16px;
+    max-width: 36ch;
+    line-height: 1.35;
+  }
+  #slide-8 .final-headline{
+    font-family:'Playfair Display', serif;
+    font-weight: 700;
+    font-size: clamp(40px, 4.4vw, 70px);
+    color: var(--forest-text);
+    line-height: 1.05;
+    margin-bottom: 28px;
+    max-width: 22ch;
+    letter-spacing: -.012em;
+  }
+  #slide-8 .final-headline em{color: var(--crimson); font-style: italic; font-weight: 500;}
+  #slide-8 .exporting{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.8vw, 26px);
+    color: var(--crimson);
+    margin-bottom: 30px;
+    font-weight: 500;
+    max-width: 32ch;
+  }
+  #slide-8 .divider{
+    width: 80px; height: 1px;
+    background: var(--gold);
+    margin: 0 auto 30px;
+  }
+  #slide-8 .brand{
+    font-family:'Playfair Display', serif;
+    font-weight: 900;
+    font-size: clamp(60px, 8vw, 130px);
+    color: var(--crimson);
+    line-height: 1;
+    letter-spacing: -.025em;
+    margin-bottom: 6px;
+  }
+  #slide-8 .brand-sub{
+    font-family:'DM Sans', sans-serif;
+    font-style: italic;
+    font-size: clamp(20px, 1.6vw, 26px);
+    color: var(--forest-text);
+    opacity: .7;
+    margin-bottom: 28px;
+    letter-spacing: .04em;
+  }
+  #slide-8 .tagline{
+    font-family:'Playfair Display', serif;
+    font-weight: 700;
+    font-size: clamp(36px, 4.2vw, 64px);
+    color: var(--forest-text);
+    line-height: 1.05;
+    letter-spacing: -.012em;
+    margin-bottom: 32px;
+    max-width: 22ch;
+  }
+  #slide-8 .tagline em{color: var(--crimson); font-style: italic; font-weight: 500;}
+  #slide-8 .restart{
+    display:inline-flex; align-items:center; gap:10px;
+    padding: 12px 24px; border-radius:99px;
+    border:1.5px solid var(--crimson);
+    background: transparent;
+    font-family:'DM Sans', sans-serif;
+    font-size:11px; letter-spacing:.32em; text-transform:uppercase; font-weight:600;
+    color: var(--crimson); cursor:pointer;
+    transition: all .35s var(--ease-out);
+  }
+  #slide-8 .restart:hover{
+    background: var(--crimson); color: var(--cream);
+    transform: translateY(-3px);
+    box-shadow: 0 16px 32px -14px rgba(192,41,92,.5);
+  }
+  #slide-8 .restart svg{transition: transform .35s var(--ease-out);}
+  #slide-8 .restart:hover svg{transform: rotate(-180deg);}
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 900px){
+    .slide{grid-template-columns: 1fr; grid-template-rows: 40vh 1fr;}
+    .panel{padding: 32px 22px !important;}
+    .top-bar{padding: 14px 18px;}
+    .wordmark img{height:36px;}
+    #slide-1 .montage{grid-template-columns: 1fr 1fr; padding: 24px;}
+    .title{font-size: clamp(28px, 8vw, 44px) !important;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ====== TOP CHROME ====== -->
+<div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+<header class="top-bar">
+  <div class="wordmark"><img src="Pixy_Logo_kit-02.png" alt="Pixy — Weaving Stories"/></div>
+  <div class="counter">
+    <span class="now" id="counterNow">01</span>
+    <span class="sep">—</span>
+    <span class="total" id="counterTotal">08</span>
+  </div>
+</header>
+
+<!-- ====== DECK ====== -->
+<main class="deck" id="deck">
+
+  <!-- ==================== SLIDE 1 — MEMORY MONTAGE ==================== -->
+  <section class="slide" id="slide-1">
+    <div class="panel image-panel">
+      <div class="montage">
+        <div class="mem-frame m1" style="--delay:300ms">
+          <img src="slide%201-%20top%20right.png" alt="A woman dressing for a festival — pink and gold saree, jasmine in her hair" style="object-position: center 30%;"/>
+          <div class="mem-bubble" style="--bubble-delay:1100ms">
+            <span class="tag">1</span>
+            "Is it your mother — getting ready for a festival, the soft rustle of silk filling the room?"
+            <span class="ref">Mother</span>
+          </div>
+        </div>
+        <div class="mem-frame m2" style="--delay:560ms">
+          <img src="draupadi.jpg" alt="Draupadi's saree — grandmother's stories"/>
+          <div class="mem-bubble" style="--bubble-delay:1360ms">
+            <span class="tag">2</span>
+            "Or your grandmother — telling you stories of Draupadi, and how she was protected by her saree."
+            <span class="ref">Grandmother</span>
+          </div>
+        </div>
+        <div class="mem-frame m3" style="--delay:820ms">
+          <img src="slide%201-%20bottom%20left.png" alt="A teacher in a crisp cotton saree at the blackboard — Rabindranath's Indian Poetry behind her" style="object-position: center 25%;"/>
+          <div class="mem-bubble" style="--bubble-delay:1620ms">
+            <span class="tag">3</span>
+            "Or maybe, as you grew older — that teacher in a crisp cotton saree who unknowingly became your first impression of grace."
+            <span class="ref">Your teacher</span>
+          </div>
+        </div>
+        <div class="mem-frame m4" style="--delay:1080ms">
+          <img src="Sridevi.webp" alt="Sridevi — the iconic blue chiffon moment" style="object-position: 55% 15%;"/>
+          <div class="mem-bubble" style="--bubble-delay:1880ms">
+            <span class="tag">4</span>
+            "And then… Sridevi — in that iconic blue chiffon moment."
+            <span class="ref">Cinema</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <p class="lead-line reveal" style="--delay:200ms">Close your eyes for a second…</p>
+      <h1 class="memory-title reveal" style="--delay:380ms">What's the first memory that comes to mind when you think of a saree?</h1>
+      <div class="gold-rule" style="--delay:640ms"></div>
+      <div class="grow-up reveal" style="--delay:1300ms">
+        <p class="smol">Because in India —</p>
+        <p class="punch">We don't just wear sarees.<br/><em>We grow up with them.</em></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2 — IT EVOLVED ==================== -->
+  <section class="slide" id="slide-2">
+    <div class="panel image-panel">
+      <div class="img-wrap">
+        <img src="slide%202.png" alt="The saree evolving across time — five draping moments" />
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <h1 class="title reveal" style="--delay:200ms">It Evolved.<br/><em>It Endured.</em></h1>
+      <div class="gold-rule" style="--delay:480ms"></div>
+      <p class="subtitle reveal" style="--delay:600ms">It changed —<br/>but never lost itself.</p>
+      <div class="beat-list">
+        <div class="beat reveal" style="--delay:760ms">
+          <span class="dot"></span>
+          <span class="text">Never designed in a studio. <em>Shaped by India itself.</em></span>
+        </div>
+        <div class="beat reveal" style="--delay:840ms">
+          <span class="dot"></span>
+          <span class="text">Heat, humidity, movement — the lives women lived.</span>
+        </div>
+        <div class="beat reveal" style="--delay:920ms">
+          <span class="dot"></span>
+          <span class="text">Then came the rules — <em>blouses, petticoats,</em> propriety.</span>
+        </div>
+        <div class="beat reveal" style="--delay:1000ms">
+          <span class="dot"></span>
+          <span class="text">It didn't disappear. <strong>It adapted.</strong></span>
+        </div>
+      </div>
+      <p class="closer reveal" style="--delay:1180ms">Today — worn, admired, loved across the world.</p>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3 — CRAFT REVIVAL ==================== -->
+  <section class="slide" id="slide-3">
+    <div class="panel map-panel">
+      <div class="india-map">
+        <div class="india-map-inner">
+          <img src="map.png" alt="India textile origins"/>
+          <div class="map-spot" data-craft="bandhani"    style="top:46%; left:22%;"><span class="tooltip">Bandhani · Gujarat</span></div>
+          <div class="map-spot" data-craft="ajrakh"      style="top:50%; left:18%;"><span class="tooltip">Ajrakh · Rajasthan</span></div>
+          <div class="map-spot" data-craft="kanjeevaram" style="top:84%; left:42%;"><span class="tooltip">Kanjeevaram · Tamil Nadu</span></div>
+          <div class="map-spot" data-craft="patola"      style="top:48%; left:24%;"><span class="tooltip">Patola · Gujarat</span></div>
+          <div class="map-spot" data-craft="gadwal"      style="top:69%; left:46%;"><span class="tooltip">Gadwal · Telangana</span></div>
+          <div class="map-spot" data-craft="paithani"    style="top:62%; left:32%;"><span class="tooltip">Paithani · Maharashtra</span></div>
+          <div class="map-spot" data-craft="ilkal"       style="top:74%; left:40%;"><span class="tooltip">Ilkal · Karnataka</span></div>
+          <div class="map-spot" data-craft="bhagalpuri"  style="top:40%; left:58%;"><span class="tooltip">Bhagalpuri Silk · Bihar</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <p class="eyebrow reveal" style="--delay:200ms">Why Choose Pixy?</p>
+      <h1 class="title reveal" style="--delay:320ms">Because Craft<br/>Was Being <em>Forgotten.</em></h1>
+      <div class="gold-rule" style="--delay:580ms"></div>
+      <p class="subtitle reveal" style="--delay:700ms">Bollywood, designers, trends — the saree became silhouette. The artistry behind it was getting lost.</p>
+      <div class="craft-grid">
+        <div class="craft reveal" data-craft="bandhani"    style="--delay:880ms"><div class="name">Bandhani</div><div class="region">Gujarat</div></div>
+        <div class="craft reveal" data-craft="ajrakh"      style="--delay:940ms"><div class="name">Ajrakh</div><div class="region">Rajasthan</div></div>
+        <div class="craft reveal" data-craft="kanjeevaram" style="--delay:1000ms"><div class="name">Kanjeevaram</div><div class="region">Tamil Nadu</div></div>
+        <div class="craft reveal" data-craft="patola"      style="--delay:1060ms"><div class="name">Patola</div><div class="region">Gujarat</div></div>
+        <div class="craft reveal" data-craft="gadwal"      style="--delay:1120ms"><div class="name">Gadwal</div><div class="region">Telangana</div></div>
+        <div class="craft reveal" data-craft="paithani"    style="--delay:1180ms"><div class="name">Paithani</div><div class="region">Maharashtra</div></div>
+        <div class="craft reveal" data-craft="ilkal"       style="--delay:1240ms"><div class="name">Ilkal</div><div class="region">Karnataka</div></div>
+        <div class="craft reveal" data-craft="bhagalpuri"  style="--delay:1300ms"><div class="name">Bhagalpuri Silk</div><div class="region">Bihar</div></div>
+      </div>
+      <p class="preserve reveal" style="--delay:1440ms">Not just sarees. <strong>Stories worth preserving.</strong></p>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4 — USPs ==================== -->
+  <section class="slide" id="slide-4">
+    <div class="dust" aria-hidden="true">
+      <span style="left:6%;  --d:22s; --ad:0s; --dx:25px"></span>
+      <span style="left:16%; --d:18s; --ad:3s; --dx:-30px"></span>
+      <span style="left:26%; --d:24s; --ad:1s; --dx:35px"></span>
+      <span style="left:36%; --d:20s; --ad:5s; --dx:-20px"></span>
+    </div>
+    <div class="panel image-panel">
+      <div class="saree-show" id="sareeShow">
+        <img class="ss-slide active" src="image%201.jpg" alt="Premium silk saree composition" />
+        <img class="ss-slide" src="image%202.jpg" alt="Premium silk saree composition" />
+        <img class="ss-slide" src="image%203.jpg" alt="Premium silk saree composition" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-03%20at%2011.18.58%20AM.jpeg" alt="Copper-gold heritage saree" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-03%20at%208.02.25%20AM.jpeg" alt="Blue and silver striped saree" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-03%20at%209.28.23%20PM.jpeg" alt="Multicoloured patchwork saree" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-03%20at%209.45.53%20AM.jpeg" alt="Cream saree with hand-painted swans" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-03%20at%209.55.08%20AM.jpeg" alt="Navy and gold zari saree with elephant motifs" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-08%20at%208.23.43%20AM%20(1).jpeg" alt="Vibrant bandhani patchwork saree" />
+        <img class="ss-slide" src="WhatsApp%20Image%202026-05-08%20at%208.23.43%20AM.jpeg" alt="Black, grey and gold ikat saree" />
+        <div class="ss-counter"><span id="ssNow">01</span> / <span id="ssTotal">10</span></div>
+        <div class="ss-progress"><div class="ss-progress-fill" id="ssProgress"></div></div>
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <h1 class="title reveal" style="--delay:200ms">More Choice.<br/>Better Value.<br/><em>Direct Craft.</em></h1>
+      <div class="gold-rule" style="--delay:520ms"></div>
+      <p class="subtitle reveal" style="--delay:640ms">Three simple things —<br/>that change the whole equation.</p>
+      <div class="usp-list">
+        <div class="usp reveal" style="--delay:800ms">
+          <span class="num">01</span>
+          <div>
+            <div class="label">Unmatched Variety</div>
+            <div class="desc">A typical store: <strong>20–30</strong> sarees per category. With Pixy: <strong>100+</strong> in the same weave — across states, all in one place.</div>
+          </div>
+        </div>
+        <div class="usp reveal" style="--delay:920ms">
+          <span class="num">02</span>
+          <div>
+            <div class="label">Direct From Source</div>
+            <div class="desc">We work <strong>directly with weavers.</strong> No unnecessary layers. No inflated pricing.</div>
+          </div>
+        </div>
+        <div class="usp reveal" style="--delay:1040ms">
+          <span class="num">03</span>
+          <div>
+            <div class="label">Any Scale, Same Power</div>
+            <div class="desc">Whether you need <strong>one saree</strong> or <strong>bulk sourcing</strong> — Pixy makes it happen.</div>
+          </div>
+        </div>
+      </div>
+      <p class="access reveal" style="--delay:1240ms">Access to India's finest — without compromise.</p>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5 — HOW YOU FEEL ==================== -->
+  <section class="slide" id="slide-5">
+    <div class="panel image-panel">
+      <div class="img-wrap img-vignette">
+        <img src="slide%205.png" alt="Three women standing tall in sarees — confidence, identity, presence" data-parallax style="object-position: center 30%;" />
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <h1 class="title reveal" style="--delay:200ms">It's Not Just How<br/>You <em>Look.</em><br/>It's How You <em>Feel.</em></h1>
+      <div class="gold-rule" style="--delay:580ms"></div>
+      <div class="feel-row">
+        <div class="feel reveal" style="--delay:740ms">They stand a little <em>taller.</em></div>
+        <div class="feel reveal" style="--delay:820ms">They feel more <em>confident.</em></div>
+        <div class="feel reveal" style="--delay:900ms">They feel <em>seen.</em></div>
+      </div>
+      <p class="power reveal" style="--delay:1020ms">Because a saree has that power. And at Pixy, that power belongs to everyone.</p>
+      <div class="belongs">
+        <span class="id-chip reveal" style="--delay:1160ms">Across identities</span>
+        <span class="id-chip reveal" style="--delay:1240ms">Across expressions</span>
+        <span class="id-chip reveal" style="--delay:1320ms">Whoever you are</span>
+      </div>
+      <p class="feel-close reveal" style="--delay:1440ms">We're not selling sarees.<br/><em>We're creating how you feel in them.</em></p>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6 — GLOBAL CULTURAL CONNECTED ==================== -->
+  <section class="slide" id="slide-6">
+    <div class="panel image-panel">
+      <div class="img-wrap">
+        <img src="slide%206.png" alt="Global. Cultural. Connected. — Pixy is built for the global Indian" />
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7 — ALREADY TRAVELLING ==================== -->
+  <section class="slide" id="slide-7">
+    <div class="dust" aria-hidden="true">
+      <span style="left:8%;  --d:20s; --ad:0s; --dx:30px"></span>
+      <span style="left:22%; --d:24s; --ad:3s; --dx:-25px"></span>
+      <span style="left:34%; --d:18s; --ad:6s; --dx:40px"></span>
+      <span style="left:48%; --d:22s; --ad:2s; --dx:-30px"></span>
+    </div>
+    <div class="panel image-panel">
+      <div class="img-wrap">
+        <img src="slide%207.png" alt="Pixy already travelling — weddings, dance, NYC skyline, Chinese celebrations" />
+      </div>
+    </div>
+    <div class="panel text-panel">
+      <h1 class="title reveal" style="--delay:200ms">Pixy isn't<br/>just an <em>idea.</em></h1>
+      <div class="gold-rule" style="--delay:480ms"></div>
+      <p class="subtitle reveal" style="--delay:600ms">It's already travelling.</p>
+      <div class="destinations">
+        <div class="dest reveal" style="--delay:760ms">
+          <span class="marker"></span>
+          <div><div class="place">California</div><div class="occ">Mehendi · blouses stitched</div></div>
+        </div>
+        <div class="dest reveal" style="--delay:820ms">
+          <span class="marker"></span>
+          <div><div class="place">Melbourne</div><div class="occ">Bharatanatyam performance</div></div>
+        </div>
+        <div class="dest reveal" style="--delay:880ms">
+          <span class="marker"></span>
+          <div><div class="place">New York</div><div class="occ">Weddings</div></div>
+        </div>
+        <div class="dest reveal" style="--delay:940ms">
+          <span class="marker"></span>
+          <div><div class="place">China</div><div class="occ">Celebrations</div></div>
+        </div>
+        <div class="dest reveal" style="--delay:1000ms">
+          <span class="marker"></span>
+          <div><div class="place">Costa Rica</div><div class="occ">Devotion · cultural events</div></div>
+        </div>
+      </div>
+      <p class="same-emotion reveal" style="--delay:1160ms">Different countries.<br/><strong>Same emotion.</strong></p>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE — PIXY GIVES (ADVISORS) ==================== -->
+  <section class="slide" id="slide-gives">
+    <div class="panel">
+      <p class="gives-lead reveal" style="--delay:180ms">In good company</p>
+      <h1 class="gives-title reveal" style="--delay:320ms">Pixy <em>gives</em><span class="ellipsis">…</span></h1>
+      <p class="gives-subtitle reveal" style="--delay:520ms">…the conviction that comes from standing alongside minds that build brands, businesses, and culture.</p>
+      <div class="gold-rule" style="--delay:680ms"></div>
+      <div class="people-grid">
+        <div class="person reveal" style="--delay:820ms">
+          <span class="ord">01</span>
+          <div class="body">
+            <div class="name">Ramya Natesan</div>
+            <div class="role">Microsoft</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:880ms">
+          <span class="ord">02</span>
+          <div class="body">
+            <div class="name">Meena Ganesh</div>
+            <div class="role">Serial Entrepreneur</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:940ms">
+          <span class="ord">03</span>
+          <div class="body">
+            <div class="name">Rashmi Aiyappa</div>
+            <div class="role">CEO, Epiance</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:1000ms">
+          <span class="ord">04</span>
+          <div class="body">
+            <div class="name">Daya Kori</div>
+            <div class="role empty">Advisor</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:1060ms">
+          <span class="ord">05</span>
+          <div class="body">
+            <div class="name">Shridhar Pongoor</div>
+            <div class="role">CEO, Paul John</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:1120ms">
+          <span class="ord">06</span>
+          <div class="body">
+            <div class="name">Sandip Das</div>
+            <div class="role">Former CEO, Maxis Communications</div>
+          </div>
+        </div>
+        <div class="person reveal" style="--delay:1180ms">
+          <span class="ord">07</span>
+          <div class="body">
+            <div class="name">Asma Khan</div>
+            <div class="role">Chef, Darjeeling Express, London</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8 — FINAL ==================== -->
+  <section class="slide" id="slide-8">
+    <div class="finale-art" aria-hidden="true">
+      <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg" fill="none">
+        <defs>
+          <linearGradient id="finaleGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#C0295C" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#C0295C" stop-opacity=".45"/>
+            <stop offset="100%" stop-color="#C0295C" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="finaleGold" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#D4A017" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#D4A017" stop-opacity=".7"/>
+            <stop offset="100%" stop-color="#D4A017" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="finale-wave"    d="M 0 200 Q 300 100 600 200 T 1200 200" stroke="url(#finaleGrad)" stroke-width="1.6" fill="none"/>
+        <path class="finale-wave w2" d="M 0 230 Q 300 130 600 230 T 1200 230" stroke="url(#finaleGold)" stroke-width=".9" fill="none"/>
+        <path class="finale-wave w3" d="M 0 260 Q 300 160 600 260 T 1200 260" stroke="url(#finaleGrad)" stroke-width="1" fill="none"/>
+        <path class="finale-wave"    d="M 0 540 Q 300 640 600 540 T 1200 540" stroke="url(#finaleGold)" stroke-width="1.2" fill="none"/>
+        <path class="finale-wave w2" d="M 0 570 Q 300 670 600 570 T 1200 570" stroke="url(#finaleGrad)" stroke-width=".9" fill="none"/>
+        <path class="finale-wave w3" d="M 0 600 Q 300 700 600 600 T 1200 600" stroke="url(#finaleGold)" stroke-width=".8" fill="none"/>
+        <g transform="translate(600 400)">
+          <circle r="280" stroke="#D4A017" stroke-width=".4" opacity=".35"/>
+          <circle r="320" stroke="#D4A017" stroke-width=".3" opacity=".25"/>
+        </g>
+      </svg>
+    </div>
+    <div class="panel">
+      <p class="lead-final reveal" style="--delay:200ms">What started as a thought…</p>
+      <h1 class="final-headline reveal" style="--delay:380ms">…is now moving<br/>across <em>borders.</em></h1>
+      <p class="exporting reveal" style="--delay:680ms">With Pixy, we're not just selling sarees.<br/>We're <em>exporting culture.</em></p>
+      <div class="divider reveal" style="--delay:880ms"></div>
+      <div class="brand reveal" style="--delay:980ms">Pixy<span style="color:var(--gold);">.</span></div>
+      <p class="brand-sub reveal" style="--delay:1080ms">Sarees</p>
+      <h2 class="tagline reveal" style="--delay:1200ms">Not Just Worn.<br/><em>Remembered.</em></h2>
+      <button class="restart reveal" id="restartBtn" style="--delay:1380ms">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        Begin again
+      </button>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 9 — FOLLOW OUR SOCIALS ==================== -->
+  <section class="slide" id="slide-9">
+    <div class="panel qr-panel">
+      <div class="qr-card">
+        <img src="slide%209-%20scanner.png" alt="Scan to follow @pixytheboutiquesarees on Instagram" />
+      </div>
+      <div class="qr-handle reveal" style="--delay:600ms">@pixytheboutiquesarees</div>
+      <div class="qr-scan reveal" style="--delay:760ms">Scan to follow</div>
+    </div>
+    <div class="panel text-panel">
+      <h1 class="title reveal" style="--delay:200ms">Unleash your inner<br/><em>#pixylady.</em></h1>
+      <div class="gold-rule" style="--delay:500ms"></div>
+      <p class="subtitle reveal" style="--delay:620ms">Follow our page on Instagram for sarees, stories, and a whole lot of fabulousness.</p>
+      <div class="product-row">
+        <span class="product-chip reveal" style="--delay:760ms">Sarees</span>
+        <span class="product-chip reveal" style="--delay:820ms">Kurtas</span>
+        <span class="product-chip reveal" style="--delay:880ms">Skirts</span>
+        <span class="product-chip reveal" style="--delay:940ms">Tops</span>
+        <span class="product-chip reveal" style="--delay:1000ms">Handmade Jewellery</span>
+        <span class="product-chip more reveal" style="--delay:1060ms">&amp; a whole lot more</span>
+      </div>
+      <div class="ig-proof reveal" style="--delay:1180ms">
+        <img src="slide%209%20socials.jpeg" alt="Pixy on Instagram — @pixytheboutiquesarees · 3,032 followers · shipping worldwide" />
+      </div>
+      <div class="ship reveal" style="--delay:1320ms">
+        <span class="globe">🌍</span>
+        We ship worldwide
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ====== BOTTOM CHROME ====== -->
+<div class="hint" id="hint">Use ← → arrows · scroll · or click dots</div>
+<div class="nav-controls">
+  <button class="nav-arrow" id="prevBtn" aria-label="Previous slide">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-arrow" id="nextBtn" aria-label="Next slide">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  const deck = document.getElementById('deck');
+  const dotsEl = document.getElementById('dots');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const counter = document.getElementById('counterNow');
+  const counterTotal = document.getElementById('counterTotal');
+  const progressFill = document.getElementById('progressFill');
+  const hint = document.getElementById('hint');
+  let current = 0;
+  let hintHidden = false;
+
+  counterTotal.textContent = String(total).padStart(2,'0');
+
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.className = 'dot-btn' + (i === 0 ? ' active' : '');
+    b.setAttribute('aria-label', `Go to slide ${i+1}`);
+    b.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(b);
+  });
+  const dotBtns = dotsEl.querySelectorAll('.dot-btn');
+
+  function goTo(idx){
+    if(idx < 0 || idx >= total) return;
+    current = idx;
+    slides[idx].scrollIntoView({behavior:'smooth', block:'start'});
+    updateUI();
+  }
+  function updateUI(){
+    counter.textContent = String(current+1).padStart(2,'0');
+    progressFill.style.width = ((current)/(total-1) * 100) + '%';
+    dotBtns.forEach((d,i) => d.classList.toggle('active', i===current));
+    slides.forEach((s,i) => s.classList.toggle('is-active', i===current));
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+    const onCraftSlide = slides[current] && slides[current].id === 'slide-3';
+    if(onCraftSlide){ startCycle(); } else { stopCycle(); }
+    const onSareeShow = slides[current] && slides[current].id === 'slide-4';
+    if(onSareeShow){ startSareeShow(); } else { stopSareeShow(); }
+    hideHint();
+  }
+  function hideHint(){
+    if(hintHidden) return;
+    hintHidden = true;
+    setTimeout(() => hint.classList.add('hidden'), 1200);
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current-1));
+  nextBtn.addEventListener('click', () => goTo(current+1));
+
+  document.addEventListener('keydown', e => {
+    if(e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown'){
+      e.preventDefault(); goTo(current+1);
+    } else if(e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp'){
+      e.preventDefault(); goTo(current-1);
+    } else if(e.key === 'Home'){
+      e.preventDefault(); goTo(0);
+    } else if(e.key === 'End'){
+      e.preventDefault(); goTo(total-1);
+    }
+  });
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting && entry.intersectionRatio > 0.55){
+        const idx = slides.indexOf(entry.target);
+        if(idx !== current){
+          current = idx;
+          updateUI();
+        }
+      }
+    });
+  }, {threshold: [0, 0.25, 0.55, 0.75, 1]});
+  slides.forEach(s => io.observe(s));
+
+  const parallaxEls = document.querySelectorAll('[data-parallax]');
+  document.addEventListener('mousemove', (e) => {
+    const cx = (e.clientX / window.innerWidth - 0.5) * 2;
+    const cy = (e.clientY / window.innerHeight - 0.5) * 2;
+    parallaxEls.forEach(img => {
+      const slide = img.closest('.slide');
+      if(!slide.classList.contains('is-active')) return;
+      const tx = cx * -10;
+      const ty = cy * -8;
+      img.style.transform = `scale(1.06) translate(${tx}px, ${ty}px)`;
+    });
+  });
+
+  // ============ CRAFT ↔ MAP AUTO-CYCLE ============
+  const craftEls = document.querySelectorAll('.craft[data-craft]');
+  const spotEls  = document.querySelectorAll('.map-spot[data-craft]');
+  const craftOrder = ['bandhani','ajrakh','kanjeevaram','patola','gadwal','paithani','ilkal','bhagalpuri'];
+  let cycleIdx = 0;
+  let cycleTimer = null;
+  let cyclePaused = false;
+
+  function linkPair(key, on){
+    document.querySelectorAll(`.craft[data-craft="${key}"], .map-spot[data-craft="${key}"]`)
+      .forEach(el => { el.classList.toggle('linked', !!on); el.classList.toggle('active', !!on); });
+  }
+  function clearHighlights(){
+    document.querySelectorAll('.craft.linked, .map-spot.active')
+      .forEach(el => { el.classList.remove('linked'); el.classList.remove('active'); });
+  }
+  function cycleStep(){
+    if(cyclePaused) return;
+    clearHighlights();
+    const key = craftOrder[cycleIdx % craftOrder.length];
+    linkPair(key, true);
+    cycleIdx++;
+  }
+  function startCycle(){
+    if(cycleTimer) return;
+    cycleStep();
+    cycleTimer = setInterval(cycleStep, 1800);
+  }
+  function stopCycle(){
+    if(cycleTimer){ clearInterval(cycleTimer); cycleTimer = null; }
+    clearHighlights();
+    cycleIdx = 0;
+  }
+
+  craftEls.forEach(t => {
+    const key = t.dataset.craft;
+    t.addEventListener('mouseenter', () => { cyclePaused = true; clearHighlights(); linkPair(key, true); });
+    t.addEventListener('mouseleave', () => { linkPair(key, false); cyclePaused = false; });
+  });
+  spotEls.forEach(s => {
+    const key = s.dataset.craft;
+    s.addEventListener('mouseenter', () => { cyclePaused = true; clearHighlights(); linkPair(key, true); });
+    s.addEventListener('mouseleave', () => { linkPair(key, false); cyclePaused = false; });
+  });
+
+  // ============ SLIDE 4 — SAREE SLIDESHOW (1.5s/image) ============
+  const ssSlides = document.querySelectorAll('#sareeShow .ss-slide');
+  const ssNow = document.getElementById('ssNow');
+  const ssTotalEl = document.getElementById('ssTotal');
+  const ssProgress = document.getElementById('ssProgress');
+  let ssIdx = 0;
+  let ssTimer = null;
+  const SS_INTERVAL = 1500;
+
+  if(ssTotalEl) ssTotalEl.textContent = String(ssSlides.length).padStart(2,'0');
+
+  function ssStep(){
+    ssSlides.forEach((s, i) => s.classList.toggle('active', i === ssIdx));
+    if(ssNow) ssNow.textContent = String(ssIdx + 1).padStart(2,'0');
+    if(ssProgress){
+      ssProgress.style.transition = 'none';
+      ssProgress.style.width = '0%';
+      // force reflow
+      void ssProgress.offsetWidth;
+      ssProgress.style.transition = `width ${SS_INTERVAL}ms linear`;
+      ssProgress.style.width = '100%';
+    }
+    ssIdx = (ssIdx + 1) % ssSlides.length;
+  }
+  function startSareeShow(){
+    if(ssTimer || ssSlides.length === 0) return;
+    ssStep();
+    ssTimer = setInterval(ssStep, SS_INTERVAL);
+  }
+  function stopSareeShow(){
+    if(ssTimer){ clearInterval(ssTimer); ssTimer = null; }
+    if(ssProgress){
+      ssProgress.style.transition = 'none';
+      ssProgress.style.width = '0%';
+    }
+    ssIdx = 0;
+    ssSlides.forEach((s, i) => s.classList.toggle('active', i === 0));
+    if(ssNow) ssNow.textContent = '01';
+  }
+
+  updateUI();
+  slides[0].classList.add('is-active');
+  setTimeout(() => { if(!hintHidden){ hideHint(); } }, 6500);
+
+  document.getElementById('restartBtn').addEventListener('click', () => goTo(0));
+
+  let touchStartY = null;
+  deck.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, {passive:true});
+  deck.addEventListener('touchend', e => {
+    if(touchStartY === null) return;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if(Math.abs(dy) < 60){ touchStartY = null; return; }
+    if(dy < 0) goTo(current+1); else goTo(current-1);
+    touchStartY = null;
+  }, {passive:true});
+
+</script>
+</body>
+</html>
